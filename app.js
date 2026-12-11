@@ -1,11 +1,26 @@
 const $=s=>document.querySelector(s),L=$('#loader'),f=n=>n.toLocaleString('en-KE');
 const WA='254140928845',TEL='+254140928845';
 
-/* page transitions: internal links only */
-addEventListener('pageshow',()=>L.classList.remove('on'));
-document.addEventListener('click',e=>{const a=e.target.closest('a[href]');
-if(!a||e.ctrlKey||e.metaKey||e.shiftKey||a.target||a.origin!==location.origin||(a.hash&&a.pathname===location.pathname))return;
-e.preventDefault();L.classList.add('on');setTimeout(()=>location.href=a.href,400)});
+/* video loader on every button and button-like link */
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,WAIT=calm?300:1400;
+L.innerHTML=`<div class="lbox" role="status" aria-label="Loading"><video src="loader.mp4" muted playsinline preload="auto"${calm?' poster="logo.webp"':''}></video><div class="lbar"><span></span></div></div>`;
+const V=L.querySelector('video');V.muted=true;
+let busy=false,pass=false,timer;
+const hide=()=>{clearTimeout(timer);busy=false;L.classList.remove('on');V.pause()};
+function load(done){busy=true;L.classList.remove('on');void L.offsetWidth;L.classList.add('on');
+if(!calm){V.currentTime=0;V.play().catch(()=>V.poster='logo.webp')}
+timer=setTimeout(()=>{hide();if(done)done()},WAIT)}
+addEventListener('pageshow',hide);
+document.addEventListener('click',e=>{if(pass)return;
+if(busy){e.preventDefault();e.stopImmediatePropagation();return}
+const el=e.target.closest('button,.btn,header a,nav a,.bar a,.float a,footer a,a.more');
+if(!el||(el.form&&el.type=='submit')||e.ctrlKey||e.metaKey||e.shiftKey)return;
+const a=el.closest('a[href]');
+/* new tabs and phone calls must open at once, or the browser blocks them */
+if(a&&(a.target||a.protocol!==location.protocol)){load();return}
+e.preventDefault();e.stopImmediatePropagation();
+const page=a&&!(a.hash&&a.pathname===location.pathname);
+load(()=>{if(page){L.classList.add('on');location.href=a.href;return}pass=true;el.click();pass=false})},true);
 $('#menu').onclick=()=>{const o=$('header nav').classList.toggle('open');$('#menu').setAttribute('aria-expanded',o)};
 
 /* hero slides */
@@ -41,9 +56,9 @@ document.body.insertAdjacentHTML('beforeend',`
 <div class="bar"><a href="./"${cur('')}>${I.home}Home</a><a href="shop"${cur('shop')}>${I.shop}Shop</a><button type="button" id="opencart" aria-label="Open cart">${I.cart}Cart<span id="badge" hidden>0</span></button></div>
 <div id="veil"></div>
 <aside id="drawer" aria-label="Your cart"><div class="dh"><h2>Your Cart</h2><button type="button" id="closecart" aria-label="Close cart">${I.x}</button></div>
-<div class="db"><div id="cartview"><div id="cfull"><ul id="clist"></ul><div class="tot"><span>Total</span><span id="ctotal"></span></div><button type="button" class="btn full" id="tocheckout">Checkout</button><button type="button" class="btn alt full" id="keep">Continue shopping</button></div>
+<div class="db"><div id="cartview"><div id="cfull"><ul id="clist"></ul><div class="tot"><span>Total</span><span id="ctotal"></span></div><button type="button" class="btn full" id="tocheckout">Proceed to order</button><button type="button" class="btn alt full" id="keep">Continue shopping</button></div>
 <div class="empty" id="cempty"><p>Your cart is empty.</p><a class="btn" href="shop">Browse tanks</a></div></div>
-<form id="cform" hidden><h3>Checkout</h3><p class="lead">Your cart gives us the tank size and quantity. Fill in the rest so we can confirm the total cost and delivery schedule.</p>
+<form id="cform" hidden><h3>Proceed to order</h3><p class="lead">Your cart gives us the tank size and quantity. Fill in the rest so we can confirm the total cost and delivery schedule.</p>
 <select id="f-col" required><option value="" disabled selected>Colour preference *</option><option>As selected in my cart</option><option>Black</option><option>Green</option><option>Orange</option></select>
 <input id="f-name" placeholder="Full name *" autocomplete="name" required>
 <input id="f-tel" type="tel" placeholder="Phone number *" autocomplete="tel" required>
@@ -54,7 +69,7 @@ document.body.insertAdjacentHTML('beforeend',`
 <label for="f-tap">Do you want a fixed tap?</label><select id="f-tap"><option>No</option><option>Yes</option></select>
 <textarea id="f-msg" placeholder="Message (optional)"></textarea>
 <p class="note">Once we receive these details, we'll confirm the total cost and delivery schedule. Immediately after payment, delivery may take around 24–48hrs.</p>
-<button type="submit" class="btn wa">Order on WhatsApp</button><button type="button" class="btn alt full" id="back">Back to cart</button></form></div></aside>
+<button type="submit" class="btn wa">Order now</button><button type="button" class="btn alt full" id="back">Back to cart</button></form></div></aside>
 <div id="toast" role="status"></div>
 <div id="lb"><button type="button" aria-label="Close">&times;</button><img alt=""></div>`);
 
@@ -93,6 +108,6 @@ $('#cform').onsubmit=e=>{e.preventDefault();if(!cart.length)return;const v=id=>$
 const m=['*New TopTank order*','',...cart.map((x,k)=>`${k+1}. ${f(all[x.i].l)} L ${all[x.i].c} x ${x.q} = KSh ${f(all[x.i].p*x.q)}`),'',`*Listed total:* KSh ${f(total())}`,'',
 `*Colour preference:* ${v('col')}`,`*Name:* ${v('name')}`,`*Phone:* ${v('tel')}`,`*Email:* ${v('mail')}`,`*Delivery address:* ${v('addr')}`,`*Preferred delivery:* ${v('when')}`,`*Installation:* ${v('inst')}`,`*Fixed tap:* ${v('tap')}`];
 if(v('msg'))m.push(`*Message:* ${v('msg')}`);
-const url=`https://wa.me/${WA}?text=${encodeURIComponent(m.join('\n'))}`;if(!window.open(url,'_blank','noopener'))location.href=url};
+const url=`https://wa.me/${WA}?text=${encodeURIComponent(m.join('\n'))}`;const w=window.open(url,'_blank');if(w){w.opener=null;load()}else location.href=url};
 
 shop();render();
